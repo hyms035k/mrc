@@ -1,0 +1,292 @@
+---
+import { BASE_PATH } from '../lib/api';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} | 保守業務タスク管理</title>
+    <style is:global>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #f8fafc;
+        color: #1e293b;
+        display: flex;
+        min-height: 100vh;
+      }
+      /* サイドバー */
+      .sidebar {
+        width: 260px;
+        background: #0f172a;
+        color: #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+      .sidebar-header {
+        padding: 1.25rem;
+        font-weight: 700;
+        font-size: 1.05rem;
+        border-bottom: 1px solid #1e293b;
+        color: #fff;
+      }
+      .nav-section { padding: 1rem 0.75rem; flex: 1; overflow-y: auto; }
+      .nav-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+        padding: 0 0.5rem;
+        margin: 1rem 0 0.4rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .add-client-btn {
+        background: #1e293b;
+        color: #cbd5e1;
+        border: none;
+        border-radius: 4px;
+        padding: 2px 7px;
+        font-size: 0.75rem;
+        cursor: pointer;
+      }
+      .add-client-btn:hover { background: #334155; color: #fff; }
+      .nav-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.6rem 0.75rem;
+        border-radius: 6px;
+        color: #cbd5e1;
+        text-decoration: none;
+        font-size: 0.9rem;
+        margin-bottom: 2px;
+        transition: background 0.15s;
+      }
+      .nav-item:hover, .nav-item.active {
+        background: #1e293b;
+        color: #fff;
+      }
+      .badge-unread {
+        background: #ef4444;
+        color: #fff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 999px;
+      }
+      /* ユーザーフッター */
+      .sidebar-footer {
+        padding: 0.9rem 1rem;
+        border-top: 1px solid #1e293b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.82rem;
+      }
+      .user-info { display: flex; align-items: center; gap: 0.5rem; overflow: hidden; }
+      .user-avatar { width: 28px; height: 28px; border-radius: 50%; background: #334155; }
+      .user-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .logout-btn {
+        background: transparent;
+        border: 1px solid #334155;
+        color: #94a3b8;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .logout-btn:hover { color: #fff; border-color: #64748b; }
+      /* メインエリア */
+      .main-content {
+        flex: 1;
+        padding: 2rem;
+        max-width: 1100px;
+      }
+      /* モーダル */
+      dialog {
+        margin: auto;
+        border: none;
+        border-radius: 10px;
+        padding: 1.5rem;
+        width: 100%;
+        max-width: 420px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      }
+      dialog::backdrop { background: rgba(15, 23, 42, 0.5); }
+      .form-group { margin-bottom: 1rem; }
+      .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
+      .form-group input, .form-group textarea {
+        width: 100%;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        font-size: 0.9rem;
+      }
+      .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+      .btn-primary {
+        background: #2563eb; color: #fff; border: none; padding: 0.55rem 1rem;
+        border-radius: 6px; font-weight: 600; cursor: pointer;
+      }
+      .btn-secondary {
+        background: #e2e8f0; color: #334155; border: none; padding: 0.55rem 1rem;
+        border-radius: 6px; cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="sidebar-header">保守タスク＆チャット</div>
+      <nav class="nav-section">
+        <a href={`${BASE_PATH}/`} class="nav-item" id="nav-dashboard">
+          <span>ダッシュボード</span>
+          <span id="total-unread-badge" class="badge-unread" style="display:none;">0</span>
+        </a>
+
+        <div class="nav-label">
+          <span>クライアント一覧</span>
+          <button type="button" class="add-client-btn" id="open-client-modal">＋ 追加</button>
+        </div>
+        <div id="sidebar-client-list">
+          <div style="padding: 0.5rem; font-size: 0.8rem; color: #64748b;">読み込み中...</div>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <img id="user-avatar" class="user-avatar" src="" alt="" style="display:none;" />
+          <span id="user-name" class="user-name">確認中...</span>
+        </div>
+        <button type="button" id="logout-btn" class="logout-btn">ログアウト</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <slot />
+    </main>
+
+    <!-- 新規クライアント追加モーダル -->
+    <dialog id="client-modal">
+      <h3 style="margin-bottom: 1rem;">新規クライアント登録</h3>
+      <form id="new-client-form">
+        <div class="form-group">
+          <label for="client-name">クライアント名（必須）</label>
+          <input type="text" id="client-name" required placeholder="例：東和精工株式会社" />
+        </div>
+        <div class="form-group">
+          <label for="client-memo">備考・メモ（任意）</label>
+          <textarea id="client-memo" rows="3" placeholder="サーバー情報や保守契約内容など"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="close-client-modal">キャンセル</button>
+          <button type="submit" class="btn-primary">登録する</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      import { apiFetch, BASE_PATH } from '../lib/api';
+
+      async function initLayout() {
+        try {
+          // 1. ログインユーザー情報取得
+          const meData = await apiFetch('/me.php');
+          const userNameEl = document.getElementById('user-name');
+          const userAvatarEl = document.getElementById('user-avatar') as HTMLImageElement;
+          if (userNameEl) userNameEl.textContent = meData.user.name;
+          if (userAvatarEl && meData.user.avatar_url) {
+            userAvatarEl.src = meData.user.avatar_url;
+            userAvatarEl.style.display = 'block';
+          }
+
+          // 2. サイドバーのクライアント一覧＆未読バッジ取得
+          await loadSidebarClients();
+        } catch (e) {
+          // 401の場合は apiFetch 内で /login へリダイレクトされる
+        }
+      }
+
+      export async function loadSidebarClients() {
+        const data = await apiFetch('/clients.php');
+        const listEl = document.getElementById('sidebar-client-list');
+        const totalBadge = document.getElementById('total-unread-badge');
+        if (!listEl) return;
+
+        let totalUnread = 0;
+        const currentParams = new URLSearchParams(window.location.search);
+        const currentClientId = currentParams.get('id');
+
+        listEl.innerHTML = data.clients.map((c: any) => {
+          const unread = Number(c.unread_count || 0);
+          totalUnread += unread;
+          const isActive = window.location.pathname.startsWith(`${BASE_PATH}/client`) && currentClientId === String(c.id);
+          return `
+            <a href="${BASE_PATH}/client?id=${c.id}" class="nav-item ${isActive ? 'active' : ''}">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.name)}</span>
+              ${unread > 0 ? `<span class="badge-unread">${unread}</span>` : ''}
+            </a>
+          `;
+        }).join('');
+
+        if (totalBadge) {
+          if (totalUnread > 0) {
+            totalBadge.textContent = String(totalUnread);
+            totalBadge.style.display = 'inline-block';
+          } else {
+            totalBadge.style.display = 'none';
+          }
+        }
+
+        if (window.location.pathname === `${BASE_PATH}/` || window.location.pathname === BASE_PATH) {
+          document.getElementById('nav-dashboard')?.classList.add('active');
+        }
+      }
+
+      function escapeHtml(str: string) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      // ログアウト処理
+      document.getElementById('logout-btn')?.addEventListener('click', async () => {
+        await apiFetch('/me.php', { method: 'POST' });
+        window.location.href = `${BASE_PATH}/login`;
+      });
+
+      // クライアント追加モーダル制御
+      const modal = document.getElementById('client-modal') as HTMLDialogElement;
+      document.getElementById('open-client-modal')?.addEventListener('click', () => modal?.showModal());
+      document.getElementById('close-client-modal')?.addEventListener('click', () => modal?.close());
+
+      document.getElementById('new-client-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('client-name') as HTMLInputElement;
+        const memoInput = document.getElementById('client-memo') as HTMLTextAreaElement;
+        await apiFetch('/clients.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: nameInput.value, memo: memoInput.value }),
+        });
+        nameInput.value = '';
+        memoInput.value = '';
+        modal?.close();
+        await loadSidebarClients();
+      });
+
+      initLayout();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+﻿{
+    "name":  "8095_chat",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "index.js",
+    "scripts":  {
+                    "start":  "../node_modules/.bin/browser-sync start --proxy \u0027localhost:8095\u0027 --files \u0027backend/**/*\u0027"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "type":  "commonjs",
+    "devDependencies":  {
+                            "browser-sync":  "^3.0.4"
+                        }
+}

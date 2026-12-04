@@ -1,0 +1,45 @@
+services:
+  # Web & APIサーバー（PHP 8.2 + Apache）
+  web:
+    build: ./docker/php
+    container_name: task_chat_web
+    ports:
+      - "${WEB_PORT}:80"
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      - db
+
+  # データベース（MySQL 8.0）
+  db:
+    image: mysql:8.0
+    #container_name: task_chat_db
+    #restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: hide8945
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: hyms035k
+      MYSQL_PASSWORD: Majono1geki!035k
+      TZ: Asia/Tokyo
+    ports:
+      - "${DB_PORT}:80"
+    volumes:
+      - db_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+
+    # Docker自動制御にするので不要
+    # container_name: wp-dev-pma
+    depends_on:
+      - db
+    ports:
+      - "${PMA_PORT}:80"
+    environment:
+      PMA_HOST: db
+      UPLOAD_LIMIT: 64M
+
+volumes:
+  db_data:

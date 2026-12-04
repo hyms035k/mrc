@@ -1,0 +1,19 @@
+# OS・エディタ自動生成ファイル
+.DS_Store
+Thumbs.db
+.history
+
+# 環境設定・秘密情報
+backend/config/config.php
+.env
+.env.*
+
+# 依存ライブラリ・ビルド生成物
+frontend/node_modules/
+frontend/dist/
+frontend/.astro/
+backend/vendor/
+
+# アップロードされた業務ファイル
+backend/uploads/*
+!backend/uploads/.gitkeep

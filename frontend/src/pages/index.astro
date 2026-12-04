@@ -1,0 +1,150 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+---
+
+<AppLayout title="ダッシュボード">
+  <style>
+    .page-header { margin-bottom: 1.5rem; }
+    .page-header h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .page-header p { color: #64748b; font-size: 0.9rem; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .summary-card {
+      background: #fff;
+      padding: 1.25rem;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+    .summary-card .label { font-size: 0.8rem; color: #64748b; margin-bottom: 0.35rem; }
+    .summary-card .value { font-size: 1.75rem; font-weight: 700; }
+    .summary-card.unread .value { color: #ef4444; }
+
+    .section-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.75rem; }
+    .thread-list { display: flex; flex-direction: column; gap: 0.65rem; }
+    .thread-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fff;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .thread-card:hover {
+      border-color: #93c5fd;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    .thread-card.is-unread {
+      border-left: 4px solid #ef4444;
+      background: #fffafb;
+    }
+    .thread-meta { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #64748b; margin-bottom: 0.3rem; }
+    .client-tag { background: #e2e8f0; color: #334155; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+    .new-tag { background: #ef4444; color: #fff; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.7rem; }
+    .thread-title { font-weight: 600; font-size: 1rem; }
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-open { background: #fee2e2; color: #b91c1c; }
+    .status-in_progress { background: #dbeafe; color: #1d4ed8; }
+    .status-waiting { background: #fef3c7; color: #b45309; }
+    .status-closed { background: #f1f5f9; color: #64748b; }
+  </style>
+
+  <div class="page-header">
+    <h1>ダッシュボード</h1>
+    <p>全クライアントの最新依頼・チャット更新状況</p>
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card unread">
+      <div class="label">未読・新着スレッド</div>
+      <div class="value" id="count-unread">-</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">未対応</div>
+      <div class="value" id="count-open">-</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">対応中</div>
+      <div class="value" id="count-progress">-</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">確認待ち</div>
+      <div class="value" id="count-waiting">-</div>
+    </div>
+  </div>
+
+  <h2 class="section-title">新着・進行中のスレッド一覧</h2>
+  <div id="dashboard-thread-list" class="thread-list">
+    <p style="color:#64748b; font-size:0.9rem;">読み込み中...</p>
+  </div>
+
+  <script>
+    import { apiFetch, BASE_PATH } from '../lib/api';
+
+    const statusMap: Record<string, string> = {
+      open: '未対応',
+      in_progress: '対応中',
+      waiting: '確認待ち',
+      closed: '完了',
+    };
+
+    function escapeHtml(str: string) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    async function loadDashboard() {
+      try {
+        const data = await apiFetch('/threads.php?status=active');
+        const threads = data.threads || [];
+
+        // サマリー集計
+        document.getElementById('count-unread')!.textContent = String(threads.filter((t: any) => t.is_unread).length);
+        document.getElementById('count-open')!.textContent = String(threads.filter((t: any) => t.status === 'open').length);
+        document.getElementById('count-progress')!.textContent = String(threads.filter((t: any) => t.status === 'in_progress').length);
+        document.getElementById('count-waiting')!.textContent = String(threads.filter((t: any) => t.status === 'waiting').length);
+
+        const listEl = document.getElementById('dashboard-thread-list')!;
+        if (threads.length === 0) {
+          listEl.innerHTML = '<p style="color:#64748b; font-size:0.9rem;">現在進行中のスレッドはありません。</p>';
+          return;
+        }
+
+        listEl.innerHTML = threads.map((t: any) => `
+          <a href="${BASE_PATH}/thread?id=${t.id}" class="thread-card ${t.is_unread ? 'is-unread' : ''}">
+            <div>
+              <div class="thread-meta">
+                ${t.is_unread ? '<span class="new-tag">NEW</span>' : ''}
+                <span class="client-tag">${escapeHtml(t.client_name)}</span>
+                <span>更新: ${escapeHtml(t.updated_at)}</span>
+                <span>（投稿 ${t.message_count}件）</span>
+              </div>
+              <div class="thread-title">${escapeHtml(t.title)}</div>
+            </div>
+            <span class="status-badge status-${t.status}">${statusMap[t.status] || t.status}</span>
+          </a>
+        `).join('');
+      } catch (e) {
+        // 認証エラー時は AppLayout 側で /login に遷移
+      }
+    }
+
+    loadDashboard();
+  </script>
+</AppLayout>
